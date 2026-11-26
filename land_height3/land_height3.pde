@@ -31,10 +31,10 @@ color[] buttonColors =
   color(0,255,0),      //ColorId3 緑
   color(0,255,255),    //ColorId4 シアン（水色）
   color(0,128,255),    //ColorId5 青緑・スカイブルー（やや濃い水色）
-  color(128,255,0),    //ColorId6 黄緑
-  color(255,0,255),    //ColorId7 マゼンタ（赤紫・ピンク）
-  color(255, 0, 0),     //ColorId8 赤
-  color(128, 128, 128), // ColorId9 灰色
+  //color(128,255,0),    //ColorId6 黄緑
+  //color(255,0,255),    //ColorId7 マゼンタ（赤紫・ピンク）
+  //color(255, 0, 0),     //ColorId8 赤
+  //color(128, 128, 128), // ColorId9 灰色
   color(255)          //ColorId10 白
 };
 
@@ -191,8 +191,49 @@ void draw()
       } 
   }
   
-  else if(mode == 2)
+  
+  
+   else if(mode == 2)
+  {
+    // GenerateAreaMapで領域（Area）の描画・ラベル付けを行うモード
+    if(displaying_img != null)
+    {
+      image(displaying_img, 0, 0);
+      image(displaying_img, 640, 0); 
+      if(init_pg_first_height == true)
+      {
+        pg_height = createGraphics( displaying_img.width,  displaying_img.height);
+        pg_height.beginDraw();
+        pg_height.background(0, 0);
+        pg_height.endDraw();
+       
+        init_teacher_data_height();
+        reset_teacher_data_type_height();               
+        init_pg_first_height = false;
+      }
+      // 推論結果のPGraphicsが存在する場合は透明度をつけて右画像(640, 0)の上に重ねて描画
+      if (pg_height != null) {
+        pushStyle();
+        // 第2引数の128（0〜255）で透明度（半透明）を指定します。
+        // 好みに合わせて 100〜180 程度に調整してください。
+        tint(255, 178); 
+        image(pg_height, 640, 0);
+        noTint();
+        popStyle();
+      }
+      draw_teacher_data_height();
+    }
+    
+  }
+  
+  
+  else if(mode == 3)
   { 
+    
+    // ★mode3に入ったとき、またはpg_heightがある場合にsrcImgをpg_heightに切り替えてIPMを更新
+    if (pg_height != null && srcImg != pg_height) {
+      updateSrcToSegmentation();
+    }
     
     // --- 左側: 元のカメラ視点画像 ---
     if (srcImg != null) {
@@ -216,7 +257,18 @@ void draw()
         float sx = (srcQuad[i].x / srcImg.width) * 640;
         float sy = (srcQuad[i].y / srcImg.height) * 480;
         ellipse(sx, sy, 8, 8);
-      }      
+      }   
+      
+      // ★左画像の4点に A, B, C, D の名前を表示
+      fill(255, 255, 255);
+      textSize(16);
+      textAlign(RIGHT, TOP);
+      String[] labelsLeft = {"A", "B", "C", "D"};
+      for (int i = 0; i < 4; i++) {
+        float sx = (srcQuad[i].x / srcImg.width) * 640;
+        float sy = (srcQuad[i].y / srcImg.height) * 480;
+        text(labelsLeft[i], sx + 15, sy + 10);
+      }
     } 
 
 
@@ -229,39 +281,43 @@ void draw()
     stroke(100, 255, 100);
     noFill();
     rect(640, 0, dstW, dstH);
-  
-  }
-  
-   else if(mode == 3)
-  {
-    // GenerateAreaMapで領域（Area）の描画・ラベル付けを行うモード
-    if(dstImg != null)
-    {
-      image(dstImg, 0, 0);
-      image(dstImg, 640, 0); 
-      if(init_pg_first_height == true)
-      {
-        pg_height = createGraphics(dstImg.width, dstImg.height);
-        pg_height.beginDraw();
-        pg_height.background(0, 0);
-        pg_height.endDraw();
-       
-        init_teacher_data_height();
-        reset_teacher_data_type_height();               
-        init_pg_first_height = false;
-      }
-      // 推論結果のPGraphicsが存在する場合は透明度をつけて右画像(640, 0)の上に重ねて描画
-      if (pg_height != null) {
-        pushStyle();
-        // 第2引数の128（0〜255）で透明度（半透明）を指定します。
-        // 好みに合わせて 100〜180 程度に調整してください。
-        tint(255, 178); 
-        image(pg_height, 640, 0);
-        noTint();
-        popStyle();
-      }
-      draw_teacher_data_height();
+    
+    
+    // ==========================================
+    // ★追加: 右側の画像内に dstQuad（対応する長方形領域）の枠と4点を描画
+    // ==========================================
+    stroke(255, 0, 0); // 赤色の枠
+    strokeWeight(2);
+    noFill();
+    beginShape();
+    for (int i = 0; i < 4; i++) {
+      // 右側の画像は x = 640 から描画されているため、640をオフセットとして加算
+      float dx = 640 + dstQuad[i].x;
+      float dy = dstQuad[i].y;
+      vertex(dx, dy);
     }
+    endShape(CLOSE);
+
+    // 頂点ポイントの描画
+    fill(255, 0, 0);
+    noStroke();
+    for (int i = 0; i < 4; i++) {
+      float dx = 640 + dstQuad[i].x;
+      float dy = dstQuad[i].y;
+      ellipse(dx, dy, 8, 8);
+    }
+    
+    // ★右画像の4点に A', B', C', D' の名前を表示
+    fill(255, 255, 255);
+    textSize(16);
+    textAlign(RIGHT, TOP);
+    String[] labelsRight = {"A'", "B'", "C'", "D'"};
+    for (int i = 0; i < 4; i++) {
+      float dx = 640 + dstQuad[i].x;
+      float dy = dstQuad[i].y;
+      text(labelsRight[i], dx + 20, dy + 10);
+    }
+    
     //3Dウィンドウ表示
     if (cubeWin == null) 
        {
@@ -269,8 +325,8 @@ void draw()
         String args[] = {"Cube Window"};
         PApplet.runSketch(args, cubeWin);
       }
-  }
   
+  }
   
   else if(mode == 4)
   {

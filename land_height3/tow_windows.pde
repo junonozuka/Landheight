@@ -49,38 +49,60 @@ class CubeWindow extends PApplet
     box(1000);
     popMatrix();
   
-    // 2. 棒（直方体）の描画
-    if (result_height != null && result_height.size() > 0)
+// 2. 棒（直方体）の描画（dstImgの色を直接参照する方式）
+    if (dstImg != null)
     {
+      dstImg.loadPixels(); // 俯瞰画像のピクセルをロード
       float cell_size = 10.0; 
+      
+      // 1ピクセルごと、または一定の間隔（スキップする場合は step を調整）で走査
+      int step = 1; // 全ピクセル描画する場合は1（重い場合は2や4に増やす）
+      
+      for (int y = 0; y < dstImg.height; y += step) {
+        for (int x = 0; x < dstImg.width; x += step) {
+          
+          int index = y * dstImg.width + x;
+          color c = dstImg.pixels[index];
+          
+          // 黒（背景や枠外）の場合は描画をスキップ
+          if (c == color(0)) continue;
+          
+          // 色に対応する colorId（高さクラス）を特定する
+          int colorId = -1;
+          for (int i = 0; i < buttonColors.length; i++) {
+            // 色が一致するか判定（微小な誤差を許容したい場合は red(), green(), blue() の差分で判定も可能）
+            if (c == buttonColors[i]) {
+              colorId = i;
+              break;
+            }
+          }
+          
+          // 一致するカラーがない場合はスキップ（またはデフォルトの高さを設定）
+          if (colorId < 0) continue;
 
-      for(int i = 0; i < result_height.size(); i++)
-      {
-        float x_pos = result_height.get(i).x;
-        float y_pos = result_height.get(i).y;
-        int colorId = int(result_height.get(i).z);
 
-        if (colorId < 0 || colorId >= buttonColors.length) continue;
-
-        float currentHeightScale;
-        if (colorId == 0) {
-          currentHeightScale = 1.0;
-        } else {
-          currentHeightScale = colorId * 5.0; 
+          // 色に応じた高さの設定
+          float currentHeightScale;
+          if (colorId == 0) {
+            currentHeightScale = 1.0;
+          } else {
+            currentHeightScale = colorId * 5.0; 
+          }
+          
+          fill(c);
+          noStroke();
+          
+          pushMatrix();
+          // dstW, dstH の中心を基準に配置（dstW = 640, dstH = 480 を想定）
+          float xx = x - (dstImg.width / 2.0);
+          float yy = y - (dstImg.height / 2.0);
+          
+          translate(xx, 0.0, yy);
+          scale(1.0, currentHeightScale, 1.0);
+          translate(0, -0.5 * cell_size, 0);
+          box(cell_size);
+          popMatrix();
         }
-
-        fill(buttonColors[colorId]);
-        noStroke();
-        
-        pushMatrix();
-        float xx = x_pos - 320;
-        float yy = y_pos - 240;
-        
-        translate(xx, 0.0, yy);
-        scale(1.0, currentHeightScale, 1.0);
-        translate(0, -0.5 * cell_size, 0);
-        box(cell_size);
-        popMatrix();
       }
     }
 

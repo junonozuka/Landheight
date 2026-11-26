@@ -5,7 +5,7 @@ void EnrironmentPerception()
   cp5.getController("AreaSegmentation").show();
   //////////////////////////////////
   cp5.getController("LoadImage").hide();
-  cp5.getController("Generate3DTerrainMap").hide();
+  cp5.getController("GenerateHeightMap").hide();
   cp5.getController("InversePerspective").hide();
   cp5.getController("GenerateAreaMap").hide();
   cp5.getController("PreImage").hide();

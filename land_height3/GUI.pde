@@ -45,13 +45,13 @@ void init_gui()
     .setSize(200,60)
     .setLabel("Load Image");
 
-  cp5.addButton("Generate3DTerrainMap")
+  cp5.addButton("GenerateHeightMap")
     .setPosition(260,height - 80)
     .setSize(260,60)
     .setLabel("Generate Height Map");
     
   cp5.addButton("InversePerspective")
-    .setPosition(260,height - 80)
+    .setPosition(1000,height - 80)
     .setSize(260,60)
     .setLabel("Inverse Perspective");
     
@@ -190,7 +190,7 @@ void init_gui()
     .setLabel("Save");
     
   cp5.addButton("SaveHeight")
-    .setPosition(1300,height - 260)
+    .setPosition(1300,height - 160)
     .setSize(200,60)
     .setLabel("Save");
     
@@ -199,7 +199,7 @@ void init_gui()
   cp5.getController("AreaSegmentation").show();
   //////////////////////////////////
   cp5.getController("LoadImage").hide();
-  cp5.getController("Generate3DTerrainMap").hide();
+  cp5.getController("GenerateHeightMap").hide();
   cp5.getController("InversePerspective").hide();
   cp5.getController("GenerateAreaMap").hide();
   cp5.getController("PreImage").hide();
@@ -299,6 +299,11 @@ void AILearnHeight()
   
   // 2. 学習結果をもとに推論を行い、pg（画像）に結果を描画
   test_height();
+  
+  // ★追加: 生成された pg_height を srcImg としてセットする
+  if (pg_height != null) {
+    srcImg = pg_height;
+  }
   
   // 3. メイン画面の描画を更新
   redraw();

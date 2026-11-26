@@ -147,8 +147,8 @@ void test_height()
   result_height = new ArrayList <PVector>();
   for(int i = 0; i < test_height.size(); i++)
   {
-      theBrain.setInput(0, (double)(test_height.get(i).x) / (double)dstImg.width);//0.0-1.0
-      theBrain.setInput(1, (double)(test_height.get(i).y) / (double)dstImg.height);//0.0-1.0
+      theBrain.setInput(0, (double)(test_height.get(i).x) / (double)displaying_img.width);//0.0-1.0
+      theBrain.setInput(1, (double)(test_height.get(i).y) / (double)displaying_img.height);//0.0-1.0
       theBrain.feedForward();
       
       // 識別結果の取得

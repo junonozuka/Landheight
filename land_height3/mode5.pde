@@ -12,7 +12,7 @@ void GenerateAreaMap()
   cp5.getController("Back4").show();
   ///////////////////
   cp5.getController("LoadImage").hide();
-  cp5.getController("Generate3DTerrainMap").hide();
+  cp5.getController("GenerateHeightMap").hide();
   cp5.getController("InversePerspective").hide();
   cp5.getController("PreImage").hide();
   cp5.getController("NextImage").hide();
@@ -41,7 +41,7 @@ void Back4()
   cp5.getController("PreImage").show();
   cp5.getController("NextImage").show();
   ///////////////////
-  cp5.getController("Generate3DTerrainMap").hide();
+  cp5.getController("GenerateHeightMap").hide();
   cp5.getController("HeightSegmentation").hide();
   cp5.getController("InversePerspective").hide();
   cp5.getController("AreaSegmentation").hide();

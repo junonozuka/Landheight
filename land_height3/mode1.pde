@@ -2,13 +2,13 @@ void HeightSegmentation()
 {
   mode = 1;
   cp5.getController("LoadImage").show();
-  cp5.getController("InversePerspective").show();
+  cp5.getController("GenerateHeightMap").show();
   cp5.getController("Back0").show();
   cp5.getController("PreImage").show();
   cp5.getController("NextImage").show();
   ///////////////////
   cp5.getController("GenerateAreaMap").hide();
-  cp5.getController("Generate3DTerrainMap").hide();
+  cp5.getController("InversePerspective").hide();
   cp5.getController("HeightSegmentation").hide();
   cp5.getController("AreaSegmentation").hide();
   cp5.getController("HeightClass1").hide();
@@ -42,7 +42,7 @@ void Back0()
   cp5.getController("AreaSegmentation").show();
   //////////////////////////////////
   cp5.getController("LoadImage").hide();
-  cp5.getController("Generate3DTerrainMap").hide();
+  cp5.getController("GenerateHeightMap").hide();
   cp5.getController("InversePerspective").hide();
   cp5.getController("GenerateAreaMap").hide();
   cp5.getController("PreImage").hide();

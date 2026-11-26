@@ -5,7 +5,7 @@ int selectedPoint = -1;
 // マウスクリック時の処理（左クリックで塗り、右クリックで選択解除）
 void mousePressed() 
 {
-  if (mode == 2) 
+  if (mode == 3) 
   {
     if (srcImg == null) return;
     selectedPoint = -1;
@@ -22,7 +22,7 @@ void mousePressed()
     }
   }
 
-if (mode == 3 && mouseButton == LEFT) 
+if (mode == 2 && mouseButton == LEFT) 
   {
     dragStartX = mouseX;
     dragStartY = mouseY;
@@ -65,7 +65,7 @@ if (mode == 3 && mouseButton == LEFT)
 // マウスドラッグ時の処理（左ドラッグで連続塗り、右ドラッグで連続解除）
 void mouseDragged() 
 {
-  if (mode == 2) 
+  if (mode == 3) 
   {
     if (selectedPoint != -1 && srcImg != null) {
       // マウス位置から画像内実座標（ピクセル）へスケーリング計算
@@ -81,7 +81,7 @@ void mouseDragged()
     }
   }
   
-  if (mode == 3) 
+  if (mode == 2) 
   {
     if (keyPressed && keyCode == SHIFT && mouseButton == LEFT) {
       if (!isDragging) {
@@ -161,7 +161,7 @@ void mouseDragged()
 //マウスを話したときの処理
 void mouseReleased() {
   // Shiftキーを使って範囲選択をしていた場合、マウスを離した瞬間に選択中のクラスを一括変更
-  if (mode == 3) {
+  if (mode == 2) {
     if (isDragging) {
       for (Control_Point_height cp : control_points_height) {
         if (cp.isSelected) {

@@ -168,11 +168,11 @@ class Control_Point_height {
       pos.x = mouseX - 480;
       pos.y = mouseY;
       if(pos.x <= 1) pos.x = 1;
-      if(pos.x > dstImg.width-2)  
-        pos.x = dstImg.width-2;
+      if(pos.x > srcImg.width-2)  
+        pos.x = srcImg.width-2;
       if(pos.y <= 1) pos.y = 1;
-      if(pos.y > dstImg.height-2)  
-        pos.y = dstImg.height-2;
+      if(pos.y > srcImg.height-2)  
+        pos.y = srcImg.height-2;
       
       redraw();
     }

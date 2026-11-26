@@ -9,6 +9,9 @@ PImage dstImg;    // 逆透視投影（俯瞰視点）画像
 // 透視投影画像上の道路領域の4頂点（台形）
 PVector[] srcQuad = new PVector[4];
 
+// 変換先の長方形配置用頂点（出力画像内での描画先）
+PVector[] dstQuad = new PVector[4];
+
 // 変換先の長方形サイズ
 int dstW = 640;
 int dstH = 480;
@@ -18,12 +21,31 @@ int dstH = 480;
 void setDisplayingImage(PImage img) {
   displaying_img = img;
   if (displaying_img != null) {
-    srcImg = displaying_img;
+    srcImg = displaying_img; // 最初は元画像を設定
     dstImg = createImage(dstW, dstH, RGB);
     resetQuadToDefault();
     applyIPM(srcImg, dstImg, srcQuad);
   }
 }
+
+// ★修正: AI学習後のセグメンテーション画像(pg_height)をsrcImgにセットしてIPMを確実に再計算する関数
+void updateSrcToSegmentation() {
+  if (pg_height != null) {
+    // PGraphicsであるpg_heightの内容を確実に反映させるためにloadPixelsを呼ぶ
+    pg_height.loadPixels();
+    srcImg = pg_height;
+    
+    if (dstImg == null) {
+      dstImg = createImage(dstW, dstH, RGB);
+    }
+    // Quadの初期化がまだなら行う
+    if (srcQuad[0] == null || (srcQuad[0].x == 0 && srcQuad[0].y == 0)) {
+      resetQuadToDefault();
+    }
+    applyIPM(srcImg, dstImg, srcQuad);
+  }
+}
+
 
 // 読み込んだ画像の解像度に合わせて台形の初期位置を設定
 void resetQuadToDefault() {
@@ -32,14 +54,25 @@ void resetQuadToDefault() {
   float w = srcImg.width;
   float h = srcImg.height;
 
+  // 1. 入力側の4頂点（元画像内の台形領域）
   srcQuad[0] = new PVector(w * 0.35, h * 0.40); // 奥・左
   srcQuad[1] = new PVector(w * 0.65, h * 0.40); // 奥・右
   srcQuad[2] = new PVector(w * 0.90, h * 0.95); // 手前・右
   srcQuad[3] = new PVector(w * 0.10, h * 0.95); // 手前・左
+  
+  // 2. 出力側の4頂点（出力キャンバス内で長方形になるように配置・固定）
+  float rectW = w * 0.5;
+  float rectH = h;
+  float offsetX = w * 0.25; 
+  
+  dstQuad[0] = new PVector(offsetX, 0);          // 左上
+  dstQuad[1] = new PVector(offsetX + rectW, 0);  // 右上
+  dstQuad[2] = new PVector(offsetX + rectW, rectH);// 右下
+  dstQuad[3] = new PVector(offsetX, rectH);      // 左下
 }
 
 // -------------------------------------------------------------
-// 逆透視投影 (IPM) 処理本体
+// 逆透視投影 (IPM) 処理本体（周辺領域も含めてマッピング）
 // -------------------------------------------------------------
 void applyIPM(PImage src, PImage dst, PVector[] quad) {
   if (src == null || dst == null) return;
@@ -47,32 +80,23 @@ void applyIPM(PImage src, PImage dst, PVector[] quad) {
   src.loadPixels();
   dst.loadPixels();
 
-  PVector[] dstQuad = new PVector[4];
-  dstQuad[0] = new PVector(0, 0);
-  dstQuad[1] = new PVector(dstW, 0);
-  dstQuad[2] = new PVector(dstW, dstH);
-  dstQuad[3] = new PVector(0, dstH);
+  // 台形（quad）から長方形（dstQuad）へのホモグラフィ行列を計算
+  float[][] H = getHomography(quad, dstQuad);
 
-  float[][] H_inv = getHomography(dstQuad, quad);
-
+  // 出力画像の各ピクセルに対応する元画像の座標を逆変換で求めてサンプリング
   for (int y = 0; y < dst.height; y++) {
     for (int x = 0; x < dst.width; x++) {
 
-      float w = H_inv[2][0] * x + H_inv[2][1] * y + H_inv[2][2];
-      
-      // ゼロ割防止
-      if (abs(w) < 0.00001) {
-        dst.pixels[y * dst.width + x] = color(0);
-        continue;
-      }
+      float[] inv = inverseTransformPoint(H, x, y);
+      float srcX = inv[0];
+      float srcY = inv[1];
 
-      float srcX = (H_inv[0][0] * x + H_inv[0][1] * y + H_inv[0][2]) / w;
-      float srcY = (H_inv[1][0] * x + H_inv[1][1] * y + H_inv[1][2]) / w;
+      int index = y * dst.width + x;
 
       if (srcX >= 0 && srcX < src.width - 1 && srcY >= 0 && srcY < src.height - 1) {
-        dst.pixels[y * dst.width + x] = getBilinearPixel(src, srcX, srcY);
+        dst.pixels[index] = getBilinearPixel(src, srcX, srcY);
       } else {
-        dst.pixels[y * dst.width + x] = color(0);
+        dst.pixels[index] = color(0); // 枠外は黒背景
       }
     }
   }
@@ -80,69 +104,108 @@ void applyIPM(PImage src, PImage dst, PVector[] quad) {
   dst.updatePixels();
 }
 
+
+
 // -------------------------------------------------------------
-// ホモグラフィ行列算出
+// ホモグラフィ行列算出 (Gauss-Jordan法)
 // -------------------------------------------------------------
-float[][] getHomography(PVector[] src, PVector[] dst) {
-  float[][] A = new float[8][8];
-  float[] B = new float[8];
+float[][] getHomography(PVector[] s, PVector[] d) {
+  float[][] a = new float[8][9];
 
   for (int i = 0; i < 4; i++) {
-    float x = src[i].x;
-    float y = src[i].y;
-    float u = dst[i].x;
-    float v = dst[i].y;
+    float x = s[i].x;
+    float y = s[i].y;
+    float u = d[i].x;
+    float v = d[i].y;
 
-    A[i*2]   = new float[]{ x, y, 1, 0, 0, 0, -u*x, -u*y };
-    A[i*2+1] = new float[]{ 0, 0, 0, x, y, 1, -v*x, -v*y };
+    int r = i * 2;
 
-    B[i*2]   = u;
-    B[i*2+1] = v;
+    a[r][0] = x; a[r][1] = y; a[r][2] = 1;
+    a[r][3] = 0; a[r][4] = 0; a[r][5] = 0;
+    a[r][6] = -u*x; a[r][7] = -u*y; a[r][8] = u;
+
+    a[r+1][0] = 0; a[r+1][1] = 0; a[r+1][2] = 0;
+    a[r+1][3] = x; a[r+1][4] = y; a[r+1][5] = 1;
+    a[r+1][6] = -v*x; a[r+1][7] = -v*y; a[r+1][8] = v;
   }
 
-  float[] h = solveLinearSystem(A, B);
+  // Gauss-Jordan法
+  for (int i = 0; i < 8; i++) {
+    int pivotRow = i;
+    for (int k = i+1; k < 8; k++) {
+      if (abs(a[k][i]) > abs(a[pivotRow][i])) {
+        pivotRow = k;
+      }
+    }
+
+    float[] temp = a[i];
+    a[i] = a[pivotRow];
+    a[pivotRow] = temp;
+
+    float pivot = a[i][i];
+    if (abs(pivot) < 1e-8) {
+      return new float[3][3];
+    }
+
+    for (int j = i; j < 9; j++) {
+      a[i][j] /= pivot;
+    }
+
+    for (int k = 0; k < 8; k++) {
+      if (k == i) continue;
+      float f = a[k][i];
+      for (int j = i; j < 9; j++) {
+        a[k][j] -= f * a[i][j];
+      }
+    }
+  }
 
   float[][] H = {
-    { h[0], h[1], h[2] },
-    { h[3], h[4], h[5] },
-    { h[6], h[7], 1.0f }
+    { a[0][8], a[1][8], a[2][8] },
+    { a[3][8], a[4][8], a[5][8] },
+    { a[6][8], a[7][8], 1.0f }
   };
 
   return H;
 }
 
-// 簡易連立一次方程式ソルバー
-float[] solveLinearSystem(float[][] A, float[] B) {
-  int n = 8;
-  for (int i = 0; i < n; i++) {
-    int max = i;
-    for (int j = i + 1; j < n; j++) {
-      if (abs(A[j][i]) > abs(A[max][i])) max = j;
-    }
-    float[] tempA = A[i]; A[i] = A[max]; A[max] = tempA;
-    float tempB = B[i]; B[i] = B[max]; B[max] = tempB;
+// -------------------------------------------------------------
+// ホモグラフィ行列の逆変換（出力から入力を引く座標変換）
+// -------------------------------------------------------------
+float[] inverseTransformPoint(float[][] H, float u, float v) {
+  float det =
+    H[0][0]*(H[1][1]*H[2][2]-H[1][2]*H[2][1])
+   -H[0][1]*(H[1][0]*H[2][2]-H[1][2]*H[2][0])
+   +H[0][2]*(H[1][0]*H[2][1]-H[1][1]*H[2][0]);
 
-    for (int j = i + 1; j < n; j++) {
-      if (abs(A[i][i]) < 0.00001) continue;
-      float factor = A[j][i] / A[i][i];
-      B[j] -= factor * B[i];
-      for (int k = i; k < n; k++) {
-        A[j][k] -= factor * A[i][k];
-      }
-    }
+  if (abs(det) < 1e-8) {
+    return new float[]{-1, -1};
   }
 
-  float[] x = new float[n];
-  for (int i = n - 1; i >= 0; i--) {
-    float sum = 0;
-    for (int j = i + 1; j < n; j++) sum += A[i][j] * x[j];
-    if (abs(A[i][i]) > 0.00001) {
-      x[i] = (B[i] - sum) / A[i][i];
-    } else {
-      x[i] = 0;
-    }
+  float[][] I = new float[3][3];
+
+  I[0][0]=(H[1][1]*H[2][2]-H[1][2]*H[2][1])/det;
+  I[0][1]=(H[0][2]*H[2][1]-H[0][1]*H[2][2])/det;
+  I[0][2]=(H[0][1]*H[1][2]-H[0][2]*H[1][1])/det;
+
+  I[1][0]=(H[1][2]*H[2][0]-H[1][0]*H[2][2])/det;
+  I[1][1]=(H[0][0]*H[2][2]-H[0][2]*H[2][0])/det;
+  I[1][2]=(H[0][2]*H[1][0]-H[0][0]*H[1][2])/det;
+
+  I[2][0]=(H[1][0]*H[2][1]-H[1][1]*H[2][0])/det;
+  I[2][1]=(H[0][1]*H[2][0]-H[0][0]*H[2][1])/det;
+  I[2][2]=(H[0][0]*H[1][1]-H[0][1]*H[1][0])/det;
+
+  float w = I[2][0]*u + I[2][1]*v + I[2][2];
+
+  if (abs(w) < 1e-8) {
+    return new float[]{-1, -1};
   }
-  return x;
+
+  float sx = (I[0][0]*u + I[0][1]*v + I[0][2])/w;
+  float sy = (I[1][0]*u + I[1][1]*v + I[1][2])/w;
+
+  return new float[]{sx, sy};
 }
 
 // バイリニア補間
